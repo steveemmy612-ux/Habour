@@ -1,0 +1,6 @@
+{
+  "name": "HarbourStone",
+  "description": "AI-powered import cost verification, trade document intelligence, and dispute management platform for importers and wholesale businesses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,240 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity & validation helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'google.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOrgOwner(orgId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/orgs/$(orgId)) &&
+        get(/databases/$(database)/documents/orgs/$(orgId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isOrgOwnerAfter(orgId) {
+      return isSignedIn() &&
+        existsAfter(/databases/$(database)/documents/orgs/$(orgId)) &&
+        getAfter(/databases/$(database)/documents/orgs/$(orgId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isOrgMember(orgId) {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/orgs/$(orgId)/members/$(request.auth.uid)) ||
+        isOrgOwner(orgId)
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'activeOrgId', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidOrg(data, orgId) {
+      return data.keys().hasAll(['id', 'name', 'country', 'baseCurrency', 'isDemo', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'country', 'businessType', 'baseCurrency', 'supportedCurrencies', 'isDemo', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.id == orgId
+        && data.ownerUid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 100
+        && data.baseCurrency is string && data.baseCurrency.size() <= 8
+        && data.isDemo is bool
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidScopedRecord(data, orgId) {
+      return data.orgId == orgId
+        && data.id is string && isValidId(data.id);
+    }
+
+    function isValidMember(data, orgId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'orgId', 'createdAt', 'updatedAt'])
+        && data.orgId == orgId
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.role in ['business_owner', 'administrator', 'finance_manager', 'procurement_manager', 'verification_analyst', 'read_only_viewer']
+        && data.status in ['active', 'invited', 'suspended'];
+    }
+
+    // Owner-isolated user profiles (PII protection)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && userId == request.auth.uid && isValidUserProfile(incoming());
+      allow update: if isVerified() && isValidId(userId) && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['activeOrgId', 'displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Tenant organisations (strict owner/member isolation — avoid recursive get on self)
+    match /orgs/{orgId} {
+      allow get: if isSignedIn() && isValidId(orgId) && (
+        resource.data.ownerUid == request.auth.uid ||
+        exists(/databases/$(database)/documents/orgs/$(orgId)/members/$(request.auth.uid))
+      );
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isVerified() && isValidId(orgId) && isValidOrg(incoming(), orgId);
+      allow update: if isVerified() && isValidId(orgId) && isOrgOwner(orgId)
+        && isValidOrg(incoming(), orgId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isVerified() && isValidId(orgId) && isOrgOwner(orgId);
+
+      // RBAC Members subcollection
+      match /members/{memberUid} {
+        allow get: if isValidId(memberUid) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create: if isVerified() && isValidId(memberUid) && (isOrgOwner(orgId) || isOrgOwnerAfter(orgId)) && isValidMember(incoming(), orgId);
+        allow update: if isVerified() && isValidId(memberUid) && isOrgOwner(orgId) && isValidMember(incoming(), orgId)
+          && incoming().orgId == existing().orgId
+          && incoming().uid == existing().uid;
+        allow delete: if isVerified() && isValidId(memberUid) && isOrgOwner(orgId);
+      }
+
+      // Shipments
+      match /shipments/{shipmentId} {
+        allow get: if isValidId(shipmentId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(shipmentId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().referenceNumber is string && incoming().referenceNumber.size() <= 80;
+        allow delete: if isVerified() && isValidId(shipmentId) && isOrgMember(orgId);
+      }
+
+      // Trade documents
+      match /documents/{documentId} {
+        allow get: if isValidId(documentId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(documentId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().fileName is string && incoming().fileName.size() <= 240;
+        allow delete: if isVerified() && isValidId(documentId) && isOrgMember(orgId);
+      }
+
+      // Structured financial records (quotations, invoices, POs, agreements, payments)
+      match /financialRecords/{recordId} {
+        allow get: if isValidId(recordId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(recordId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().referenceNumber is string && incoming().referenceNumber.size() <= 80;
+        allow delete: if isVerified() && isValidId(recordId) && isOrgMember(orgId);
+      }
+
+      // Deterministic verification results
+      match /verificationResults/{resultId} {
+        allow get: if isValidId(resultId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(resultId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().outcome in ['VERIFIED', 'DISCREPANCY DETECTED', 'REQUIRES REVIEW', 'INSUFFICIENT EVIDENCE', 'UNVERIFIED'];
+        allow delete: if isVerified() && isValidId(resultId) && isOrgMember(orgId);
+      }
+
+      // Discrepancies
+      match /discrepancies/{discrepancyId} {
+        allow get: if isValidId(discrepancyId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(discrepancyId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId);
+        allow delete: if isVerified() && isValidId(discrepancyId) && isOrgMember(orgId);
+      }
+
+      // Dispute cases
+      match /disputes/{disputeId} {
+        allow get: if isValidId(disputeId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(disputeId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().status in ['Draft', 'Under Review', 'Ready for Submission', 'Submitted', 'Awaiting Response', 'Under Negotiation', 'Partially Resolved', 'Resolved', 'Rejected', 'Closed'];
+        allow delete: if isVerified() && isValidId(disputeId) && isOrgMember(orgId);
+      }
+
+      // Counterparties (suppliers, forwarders, carriers, clearing agents)
+      match /counterparties/{counterpartyId} {
+        allow get: if isValidId(counterpartyId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(counterpartyId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().name is string && incoming().name.size() <= 160;
+        allow delete: if isVerified() && isValidId(counterpartyId) && isOrgMember(orgId);
+      }
+
+      // Recorded exchange rates
+      match /exchangeRates/{rateId} {
+        allow get: if isValidId(rateId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(rateId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().source is string && incoming().source.size() <= 120;
+        allow delete: if isVerified() && isValidId(rateId) && isOrgMember(orgId);
+      }
+
+      // Action tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(taskId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(taskId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().title is string && incoming().title.size() <= 200;
+        allow delete: if isVerified() && isValidId(taskId) && isOrgMember(orgId);
+      }
+
+      // In-app notifications
+      match /notifications/{notificationId} {
+        allow get: if isValidId(notificationId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create, update: if isVerified() && isValidId(notificationId) && isOrgMember(orgId)
+          && isValidScopedRecord(incoming(), orgId);
+        allow delete: if isVerified() && isValidId(notificationId) && isOrgMember(orgId);
+      }
+
+      // Immutable append-only audit trail (only org owner may purge when deleting workspace)
+      match /auditLogs/{logId} {
+        allow get: if isValidId(logId) && isOrgMember(orgId);
+        allow list: if isOrgMember(orgId);
+        allow create: if isVerified() && isValidId(logId) && (isOrgMember(orgId) || isOrgOwnerAfter(orgId))
+          && isValidScopedRecord(incoming(), orgId)
+          && incoming().actorUid == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(logId) && isOrgOwner(orgId);
+      }
+    }
+  }
+}

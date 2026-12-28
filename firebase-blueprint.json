@@ -1,0 +1,402 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing private email and active organisation reference.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "activeOrgId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "Organisation": {
+      "title": "Organisation",
+      "description": "Tenant workspace strictly isolating demonstration and live business financial records.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "businessType": { "type": "string", "maxLength": 100 },
+        "baseCurrency": { "type": "string", "enum": ["USD", "NGN", "EUR", "GBP", "CNY", "AED", "CAD", "ZAR"] },
+        "supportedCurrencies": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "country", "baseCurrency", "isDemo", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "OrgMember": {
+      "title": "OrgMember",
+      "description": "Organisation membership record controlling role-based access control.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["business_owner", "administrator", "finance_manager", "procurement_manager", "verification_analyst", "read_only_viewer"]
+        },
+        "status": { "type": "string", "enum": ["active", "invited", "suspended"] },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "orgId", "createdAt", "updatedAt"]
+    },
+    "Shipment": {
+      "title": "Shipment",
+      "description": "Import shipment master record with agreed costs, logistics identifiers, and verification summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "referenceNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "freightForwarder": { "type": "string", "maxLength": 160 },
+        "shippingCompany": { "type": "string", "maxLength": 160 },
+        "originCountry": { "type": "string", "maxLength": 100 },
+        "destinationCountry": { "type": "string", "maxLength": 100 },
+        "portOfLoading": { "type": "string", "maxLength": 120 },
+        "portOfDischarge": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "goodsCategory": { "type": "string", "maxLength": 100 },
+        "quantity": { "type": "number" },
+        "cargoWeightKg": { "type": "number" },
+        "containerType": { "type": "string", "maxLength": 40 },
+        "containerNumber": { "type": "string", "maxLength": 40 },
+        "billOfLading": { "type": "string", "maxLength": 80 },
+        "commercialInvoiceRef": { "type": "string", "maxLength": 80 },
+        "purchaseOrderRef": { "type": "string", "maxLength": 80 },
+        "shipmentDate": { "type": "string", "maxLength": 32 },
+        "expectedArrivalDate": { "type": "string", "maxLength": 32 },
+        "actualArrivalDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["Planned", "In Transit", "At Port", "Customs Clearance", "Delivered", "On Hold"] },
+        "currency": { "type": "string", "maxLength": 8 },
+        "agreedFreight": { "type": "string", "maxLength": 32 },
+        "otherAgreedCosts": { "type": "string", "maxLength": 32 },
+        "additionalCharges": { "type": "string", "maxLength": 32 },
+        "paymentStatus": { "type": "string", "enum": ["Unpaid", "Partially Paid", "Paid", "On Hold (Disputed)"] },
+        "verificationStatus": { "type": "string", "enum": ["VERIFIED", "DISCREPANCY DETECTED", "REQUIRES REVIEW", "INSUFFICIENT EVIDENCE", "UNVERIFIED"] },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "referenceNumber", "supplierName", "status", "currency", "agreedFreight", "verificationStatus", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TradeDocument": {
+      "title": "TradeDocument",
+      "description": "Uploaded trade document with parsed text, structured extracted fields, confidence, and human review history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "shipmentId": { "type": "string", "maxLength": 128 },
+        "shipmentRef": { "type": "string", "maxLength": 80 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "fileFormat": { "type": "string", "maxLength": 40 },
+        "fileSizeBytes": { "type": "number" },
+        "category": { "type": "string", "maxLength": 80 },
+        "referenceNumber": { "type": "string", "maxLength": 80 },
+        "counterpartyName": { "type": "string", "maxLength": 160 },
+        "issueDate": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 8 },
+        "subtotal": { "type": "string", "maxLength": 32 },
+        "taxAmount": { "type": "string", "maxLength": 32 },
+        "totalAmount": { "type": "string", "maxLength": 32 },
+        "reviewStatus": { "type": "string", "enum": ["Pending Review", "Approved", "Needs Correction", "Flagged"] },
+        "extractionConfidence": { "type": "string", "enum": ["High", "Medium", "Low", "Uncertain"] },
+        "extractedFields": { "type": "array" },
+        "lineItems": { "type": "array" },
+        "rawTextExcerpt": { "type": "string", "maxLength": 8000 },
+        "version": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "fileName", "category", "reviewStatus", "version", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "FinancialRecord": {
+      "title": "FinancialRecord",
+      "description": "Structured quotation, invoice, purchase order, or payment record linked to a shipment and source document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "shipmentId": { "type": "string", "maxLength": 128 },
+        "shipmentRef": { "type": "string", "maxLength": 80 },
+        "documentId": { "type": "string", "maxLength": 128 },
+        "recordType": { "type": "string", "enum": ["quotation", "invoice", "purchase_order", "payment", "agreement"] },
+        "category": { "type": "string", "maxLength": 80 },
+        "referenceNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "counterpartyName": { "type": "string", "maxLength": 160 },
+        "issueDate": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 8 },
+        "subtotal": { "type": "string", "maxLength": 32 },
+        "taxAmount": { "type": "string", "maxLength": 32 },
+        "discountAmount": { "type": "string", "maxLength": 32 },
+        "totalAmount": { "type": "string", "maxLength": 32 },
+        "lineItems": { "type": "array" },
+        "status": { "type": "string", "enum": ["Active", "Paid", "Partially Paid", "Disputed", "Superseded"] },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "recordType", "referenceNumber", "currency", "totalAmount", "status", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "VerificationResult": {
+      "title": "VerificationResult",
+      "description": "Deterministic verification check outcome comparing expected versus actual figures with evidence.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "shipmentId": { "type": "string", "maxLength": 128 },
+        "shipmentRef": { "type": "string", "maxLength": 80 },
+        "ruleCode": { "type": "string", "maxLength": 32 },
+        "ruleName": { "type": "string", "maxLength": 160 },
+        "chargeCategory": { "type": "string", "maxLength": 80 },
+        "expectedAmount": { "type": "string", "maxLength": 32 },
+        "actualAmount": { "type": "string", "maxLength": 32 },
+        "difference": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 8 },
+        "outcome": { "type": "string", "enum": ["VERIFIED", "DISCREPANCY DETECTED", "REQUIRES REVIEW", "INSUFFICIENT EVIDENCE", "UNVERIFIED"] },
+        "confidence": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "explanation": { "type": "string", "maxLength": 1200 },
+        "missingInfo": { "type": "string", "maxLength": 500 },
+        "evidenceRefs": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "checkedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "shipmentId", "ruleCode", "ruleName", "outcome", "currency", "isDemo", "checkedAt"]
+    },
+    "Discrepancy": {
+      "title": "Discrepancy",
+      "description": "Investigable discrepancy record derived from deterministic cost verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "shipmentId": { "type": "string", "maxLength": 128 },
+        "shipmentRef": { "type": "string", "maxLength": 80 },
+        "invoiceRef": { "type": "string", "maxLength": 80 },
+        "chargeCategory": { "type": "string", "maxLength": 80 },
+        "expectedAmount": { "type": "string", "maxLength": 32 },
+        "actualAmount": { "type": "string", "maxLength": 32 },
+        "difference": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 8 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "severity": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "verificationStatus": { "type": "string", "enum": ["VERIFIED", "DISCREPANCY DETECTED", "REQUIRES REVIEW", "INSUFFICIENT EVIDENCE", "UNVERIFIED"] },
+        "resolutionStatus": { "type": "string", "enum": ["Open", "Under Investigation", "Escalated to Dispute", "Accepted (Valid Charge)", "Resolved"] },
+        "assignedReviewer": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "evidenceRefs": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "shipmentId", "chargeCategory", "currency", "difference", "severity", "resolutionStatus", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DisputeCase": {
+      "title": "DisputeCase",
+      "description": "Formal dispute case tracking evidence, counterparty correspondence, draft letters, and recoveries.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "discrepancyId": { "type": "string", "maxLength": 128 },
+        "shipmentId": { "type": "string", "maxLength": 128 },
+        "shipmentRef": { "type": "string", "maxLength": 80 },
+        "invoiceRef": { "type": "string", "maxLength": 80 },
+        "counterpartyName": { "type": "string", "maxLength": 160 },
+        "disputedAmount": { "type": "string", "maxLength": 32 },
+        "recoveryAmount": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 8 },
+        "reason": { "type": "string", "maxLength": 1500 },
+        "contractTerms": { "type": "string", "maxLength": 1500 },
+        "evidenceSummary": { "type": "string", "maxLength": 2000 },
+        "draftLetter": { "type": "string", "maxLength": 8000 },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Under Review", "Ready for Submission", "Submitted", "Awaiting Response", "Under Negotiation", "Partially Resolved", "Resolved", "Rejected", "Closed"]
+        },
+        "submissionDate": { "type": "string", "maxLength": 32 },
+        "responseDeadline": { "type": "string", "maxLength": 32 },
+        "counterpartyResponse": { "type": "string", "maxLength": 2500 },
+        "resolutionNotes": { "type": "string", "maxLength": 2000 },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "evidenceRefs": { "type": "array" },
+        "approvedByHuman": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "counterpartyName", "disputedAmount", "currency", "status", "approvedByHuman", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Counterparty": {
+      "title": "Counterparty",
+      "description": "Supplier, freight forwarder, carrier, or clearing agent profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["Supplier", "Freight Forwarder", "Shipping Company", "Clearing Agent", "Terminal Operator"] },
+        "country": { "type": "string", "maxLength": 100 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "name", "type", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ExchangeRate": {
+      "title": "ExchangeRate",
+      "description": "Recorded FX conversion rate preserving date and authoritative source.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "baseCurrency": { "type": "string", "maxLength": 8 },
+        "quoteCurrency": { "type": "string", "maxLength": 8 },
+        "rate": { "type": "string", "maxLength": 32 },
+        "rateDate": { "type": "string", "maxLength": 32 },
+        "source": { "type": "string", "maxLength": 120 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "baseCurrency", "quoteCurrency", "rate", "rateDate", "source", "createdBy", "createdAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Action item or reviewer assignment inside an organisation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "status": { "type": "string", "enum": ["Open", "In Progress", "Completed"] },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "assignedTo": { "type": "string", "maxLength": 120 },
+        "relatedEntityType": { "type": "string", "maxLength": 40 },
+        "relatedEntityId": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "title", "priority", "status", "isDemo", "createdBy", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app notification entry for document, verification, discrepancy, and dispute events.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 40 },
+        "isRead": { "type": "boolean" },
+        "relatedSection": { "type": "string", "maxLength": 40 },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "title", "message", "category", "isRead", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only audit trail entry recording user actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "actorUid", "actorEmail", "action", "entityType", "entityId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated strictly to the owning authenticated user."
+    },
+    "/orgs/{orgId}": {
+      "schema": { "$ref": "#/entities/Organisation" },
+      "description": "Organisation tenant workspace documents."
+    },
+    "/orgs/{orgId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/OrgMember" },
+      "description": "Role-based access control memberships per organisation."
+    },
+    "/orgs/{orgId}/shipments/{shipmentId}": {
+      "schema": { "$ref": "#/entities/Shipment" },
+      "description": "Import shipments monitored by the organisation."
+    },
+    "/orgs/{orgId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/TradeDocument" },
+      "description": "Uploaded trade documents and structured extracted fields."
+    },
+    "/orgs/{orgId}/financialRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/FinancialRecord" },
+      "description": "Quotations, invoices, purchase orders, agreements, and payment records."
+    },
+    "/orgs/{orgId}/verificationResults/{resultId}": {
+      "schema": { "$ref": "#/entities/VerificationResult" },
+      "description": "Deterministic cost verification rule results."
+    },
+    "/orgs/{orgId}/discrepancies/{discrepancyId}": {
+      "schema": { "$ref": "#/entities/Discrepancy" },
+      "description": "Detected financial discrepancies under investigation."
+    },
+    "/orgs/{orgId}/disputes/{disputeId}": {
+      "schema": { "$ref": "#/entities/DisputeCase" },
+      "description": "Formal dispute cases and evidence-grounded draft correspondence."
+    },
+    "/orgs/{orgId}/counterparties/{counterpartyId}": {
+      "schema": { "$ref": "#/entities/Counterparty" },
+      "description": "Suppliers, freight forwarders, shipping lines, and clearing agents."
+    },
+    "/orgs/{orgId}/exchangeRates/{rateId}": {
+      "schema": { "$ref": "#/entities/ExchangeRate" },
+      "description": "Dated exchange rates with explicit source attribution."
+    },
+    "/orgs/{orgId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "Reviewer tasks and outstanding actions."
+    },
+    "/orgs/{orgId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "In-app notification feed."
+    },
+    "/orgs/{orgId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only organisation audit trail."
+    }
+  }
+}
